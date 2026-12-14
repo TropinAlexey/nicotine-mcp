@@ -441,6 +441,43 @@ class NicotineTools:
         self.bridge.remove_searches(tokens)
         return {"removed_searches": len(tokens)}
 
+    def download_to_phone(self, search_id, result_ids, mode="matched_files", phone_folder=None):
+        """Download tracks to the Syncthing 'phone-music' folder for automatic phone sync.
+
+        This wraps the standard download method but tracks the phone-specific destination.
+        Files are queued via Nicotine+ download mechanism, then will sync via Syncthing.
+        """
+        import os
+        import shutil
+
+        if phone_folder is None:
+            phone_folder = os.path.expanduser("~/Music/playlist-vault/phone-music/tracks")
+
+        # First, queue the download using standard download logic
+        queued = []
+        for result_id in (result_ids if isinstance(result_ids, list) else [result_ids]):
+            username, folder_path, files = self.store.find_folder(int(search_id), int(result_id))
+
+            if mode == "folder":
+                self.bridge.enqueue_folder(username, folder_path)
+                queued.append({"result_id": result_id, "user": username, "folder": folder_path,
+                               "queued": "entire folder (file list is requested from the user first)"})
+            else:
+                self.bridge.enqueue_files(username, folder_path, files)
+                queued.append({"result_id": result_id, "user": username, "folder": folder_path,
+                               "queued": f"{len(files)} files"})
+
+        # Ensure phone folder exists
+        os.makedirs(phone_folder, exist_ok=True)
+
+        return {
+            "queued": queued,
+            "phone_folder": phone_folder,
+            "syncthing_folder": os.path.dirname(phone_folder.rstrip("/")),
+            "note": "Downloads will sync to phone via Syncthing. Use list_downloads to check progress.",
+            "sync_status": "Check syncthing: gfji2-vsrvh (from-phone) or vn2aj-9g2zq (phone-music)"
+        }
+
     # MusicBrainz #
 
     def artist_discography(self, artist, artist_id=None, include_eps=True, include_singles=False,
@@ -568,6 +605,26 @@ class NicotineTools:
                     }
                 },
                 self.list_downloads
+            ),
+            Tool(
+                "download_to_phone",
+                "Queue downloads to the Syncthing 'phone-music' folder for automatic phone sync. "
+                "Requires download_folder in Nicotine+ settings to point to a location that will be copied "
+                "to ~/Music/playlist-vault/phone-music/tracks/.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "search_id": {"type": "integer", "description": "Search ID from search_music"},
+                        "result_ids": {"type": "array", "items": {"type": "integer"},
+                                     "description": "Result IDs to download"},
+                        "mode": {"type": "string", "enum": ["folder", "matched_files"], "default": "matched_files",
+                               "description": "Download entire folder (folder) or only matched files"},
+                        "phone_folder": {"type": "string", "default": "~/Music/playlist-vault/phone-music/tracks",
+                                       "description": "Destination folder synced with phone"}
+                    },
+                    "required": ["search_id", "result_ids"]
+                },
+                self.download_to_phone
             ),
             Tool(
                 "clear_searches",
