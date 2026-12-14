@@ -27,7 +27,7 @@ INSTRUCTIONS = """Tools for the Nicotine+ Soulseek client running on this comput
 Typical flow: artist_discography to see an artist's albums, search_music with 'artist album' words
 to find copies on Soulseek, compare results (prefer complete folders from users with a free slot),
 then download with mode 'folder' or 'matched_files'. Check progress with list_downloads.
-Use download_to_phone to send downloads directly to the Syncthing 'phone-music' folder for auto-sync to your Android phone.
+Use download_to_phone to send downloads to the Syncthing folder for automatic phone sync.
 Only download what the user asked for, and confirm before queueing many albums at once."""
 
 

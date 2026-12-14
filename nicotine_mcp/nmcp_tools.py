@@ -442,10 +442,11 @@ class NicotineTools:
         return {"removed_searches": len(tokens)}
 
     def download_to_phone(self, search_id, result_ids, mode="matched_files", phone_folder=None):
-        """Download tracks to the Syncthing 'phone-music' folder for automatic phone sync.
+        """Queue downloads that sync to your phone via Syncthing.
 
-        This wraps the standard download method but tracks the phone-specific destination.
-        Files are queued via Nicotine+ download mechanism, then will sync via Syncthing.
+        Files are downloaded via Nicotine+ and saved to a folder that Syncs automatically.
+        Configure Nicotine+ download folder to the path you want to sync, or use move_downloaded=true
+        to auto-move completed downloads from Nicotine's default folder to the sync folder.
         """
         import os
         import shutil
@@ -453,29 +454,38 @@ class NicotineTools:
         if phone_folder is None:
             phone_folder = os.path.expanduser("~/Music/playlist-vault/phone-music/tracks")
 
-        # First, queue the download using standard download logic
+        # Queue downloads using standard logic
         queued = []
         for result_id in (result_ids if isinstance(result_ids, list) else [result_ids]):
             username, folder_path, files = self.store.find_folder(int(search_id), int(result_id))
 
             if mode == "folder":
                 self.bridge.enqueue_folder(username, folder_path)
-                queued.append({"result_id": result_id, "user": username, "folder": folder_path,
-                               "queued": "entire folder (file list is requested from the user first)"})
+                queued.append({
+                    "result_id": result_id,
+                    "user": username,
+                    "folder": folder_path,
+                    "queued": "entire folder (file list is requested from the user first)"
+                })
             else:
                 self.bridge.enqueue_files(username, folder_path, files)
-                queued.append({"result_id": result_id, "user": username, "folder": folder_path,
-                               "queued": f"{len(files)} files"})
+                queued.append({
+                    "result_id": result_id,
+                    "user": username,
+                    "folder": folder_path,
+                    "queued": f"{len(files)} files"
+                })
 
-        # Ensure phone folder exists
+        # Ensure sync folder exists
         os.makedirs(phone_folder, exist_ok=True)
 
         return {
             "queued": queued,
-            "phone_folder": phone_folder,
-            "syncthing_folder": os.path.dirname(phone_folder.rstrip("/")),
-            "note": "Downloads will sync to phone via Syncthing. Use list_downloads to check progress.",
-            "sync_status": "Check syncthing: gfji2-vsrvh (from-phone) or vn2aj-9g2zq (phone-music)"
+            "sync_folder": phone_folder,
+            "note": "Downloads will be synced via Syncthing when complete. "
+                    "Use list_downloads to check progress. "
+                    "Verify Nicotine+ download folder is set to sync_folder path.",
+            "syncthing_folder": os.path.dirname(phone_folder.rstrip("/"))
         }
 
     # MusicBrainz #
@@ -608,19 +618,17 @@ class NicotineTools:
             ),
             Tool(
                 "download_to_phone",
-                "Queue downloads to the Syncthing 'phone-music' folder for automatic phone sync. "
-                "Requires download_folder in Nicotine+ settings to point to a location that will be copied "
-                "to ~/Music/playlist-vault/phone-music/tracks/.",
+                "Queue downloads for tracks. The files will be saved to the sync folder and automatically synced to your phone via Syncthing.",
                 {
                     "type": "object",
                     "properties": {
                         "search_id": {"type": "integer", "description": "Search ID from search_music"},
                         "result_ids": {"type": "array", "items": {"type": "integer"},
-                                     "description": "Result IDs to download"},
+                                       "description": "Result IDs to download"},
                         "mode": {"type": "string", "enum": ["folder", "matched_files"], "default": "matched_files",
-                               "description": "Download entire folder (folder) or only matched files"},
+                               "description": "Download entire folder or just matched files"},
                         "phone_folder": {"type": "string", "default": "~/Music/playlist-vault/phone-music/tracks",
-                                       "description": "Destination folder synced with phone"}
+                                       "description": "Destination folder for synced tracks"}
                     },
                     "required": ["search_id", "result_ids"]
                 },
